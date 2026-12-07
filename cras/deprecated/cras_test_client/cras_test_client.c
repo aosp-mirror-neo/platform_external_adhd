@@ -1233,7 +1233,9 @@ static void print_aligned_audio_debug_info(const struct audio_debug_info* info,
         "runtime: %u.%09u\n"
         "webrtc_apm_forward_blocks_processed: %" PRIu64
         "\n"
-        "webrtc_apm_reverse_blocks_processed: %" PRIu64 "\n",
+        "webrtc_apm_reverse_blocks_processed: %" PRIu64
+        "\n"
+        "pre_apm_clipped_samples: %" PRIu64 "\n",
         (unsigned int)info->streams[i].frame_rate,
         (unsigned int)info->streams[i].num_channels,
         (unsigned int)info->streams[i].longest_fetch_sec,
@@ -1255,7 +1257,8 @@ static void print_aligned_audio_debug_info(const struct audio_debug_info* info,
         (unsigned int)info->streams[i].runtime_sec,
         (unsigned int)info->streams[i].runtime_nsec,
         info->streams[i].webrtc_apm_forward_blocks_processed,
-        info->streams[i].webrtc_apm_reverse_blocks_processed);
+        info->streams[i].webrtc_apm_reverse_blocks_processed,
+        info->streams[i].pre_apm_clipped_samples);
     printf("channel map:");
     for (channel = 0; channel < CRAS_CH_MAX; channel++) {
       printf("%d ", info->streams[i].channel_layout[channel]);

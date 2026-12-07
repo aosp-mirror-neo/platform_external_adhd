@@ -113,6 +113,9 @@ struct cras_apm {
   // Indicate if AEC dump is active on this APM. If this APM is
   // stopped while AEC dump is active, the dump will be stopped.
   bool aec_dump_active;
+  // Cumulative channel-samples clamped outside [-1, 1] by clamp1() after
+  // applying preprocessing_gain_scalar.
+  uint64_t pre_apm_clipped_samples;
 };
 
 /*
@@ -1289,9 +1292,15 @@ int cras_stream_apm_process(struct cras_apm* apm,
         continue;
       }
 
+      uint64_t clipped = 0;
       for (int f = 0; f < nread; f++) {
-        wp[i][f] = clamp1(rp[j][f] * preprocessing_gain_scalar);
+        float scaled = rp[j][f] * preprocessing_gain_scalar;
+        if (scaled < -1.0f || scaled > 1.0f) {
+          clipped++;
+        }
+        wp[i][f] = clamp1(scaled);
       }
+      apm->pre_apm_clipped_samples += clipped;
     }
 
     nframes -= nread;
@@ -1514,5 +1523,6 @@ struct cras_stream_apm_state cras_stream_apm_get_state(
       .active_ap_effects = get_active_ap_effects(apm),
       .webrtc_apm_forward_blocks_processed = stats.forward_blocks_processed,
       .webrtc_apm_reverse_blocks_processed = stats.reverse_blocks_processed,
+      .pre_apm_clipped_samples = apm->pre_apm_clipped_samples,
   };
 }

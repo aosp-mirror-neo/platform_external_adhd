@@ -616,6 +616,7 @@ static void append_stream_dump_info(struct audio_debug_info* info,
       apm_state.webrtc_apm_forward_blocks_processed;
   si->webrtc_apm_reverse_blocks_processed =
       apm_state.webrtc_apm_reverse_blocks_processed;
+  si->pre_apm_clipped_samples = apm_state.pre_apm_clipped_samples;
 
   if (stream->iodev) {
     si->cras_dsp_active_ap_effects =

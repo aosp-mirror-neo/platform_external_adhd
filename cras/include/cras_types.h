@@ -530,6 +530,7 @@ struct __attribute__((__packed__)) audio_stream_debug_info {
   uint64_t webrtc_apm_reverse_blocks_processed;
   uint32_t sleep_interval_ts_sec;
   uint32_t sleep_interval_ts_nsec;
+  uint64_t pre_apm_clipped_samples;
 };
 
 // Debug info shared from server to client.

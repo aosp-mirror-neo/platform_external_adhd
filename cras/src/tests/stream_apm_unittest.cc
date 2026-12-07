@@ -769,6 +769,90 @@ TEST_F(StreamApm, UpdateEffectMultipleStreamApms) {
   cras_stream_apm_deinit();
 }
 
+TEST_F(StreamApm, PreApmClippedSamplesCounter) {
+  struct cras_audio_format dev_fmt = {};
+  struct cras_audio_format stream_fmt = {};
+  dev_fmt.num_channels = 4;
+  dev_fmt.frame_rate = 48000;
+  dev_fmt.format = SND_PCM_FORMAT_S32_LE;
+  init_channel_layout(&dev_fmt);
+  dev_fmt.channel_layout[CRAS_CH_FL] = 0;
+  dev_fmt.channel_layout[CRAS_CH_FR] = 1;
+
+  stream_fmt.num_channels = 2;
+  stream_fmt.frame_rate = 48000;
+  stream_fmt.format = SND_PCM_FORMAT_S16_LE;
+  init_channel_layout(&stream_fmt);
+  stream_fmt.channel_layout[CRAS_CH_FL] = 0;
+  stream_fmt.channel_layout[CRAS_CH_FR] = 1;
+
+  cras_iodev_is_tuned_aec_use_case_value = 0;
+  cras_iodev_is_dsp_aec_use_case_value = 0;
+  iodev_rtc_proc_enabled_maps[RTC_PROC_AEC].clear();
+  iodev_rtc_proc_enabled_maps[RTC_PROC_NS].clear();
+  iodev_rtc_proc_enabled_maps[RTC_PROC_AGC].clear();
+  cras_stream_apm_init("");
+
+  stream = cras_stream_apm_create(APM_ECHO_CANCELLATION);
+  ASSERT_NE(nullptr, stream);
+  struct cras_apm* apm =
+      cras_stream_apm_add(stream, idev, &dev_fmt, &stream_fmt);
+  ASSERT_NE(nullptr, apm);
+  cras_stream_apm_start(stream, idev);
+
+  EXPECT_EQ(0u, cras_stream_apm_get_state(stream).pre_apm_clipped_samples);
+
+  struct float_buffer* buf = float_buffer_create(64, 4);
+  float* const* wp = float_buffer_write_pointer(buf);
+
+  // Exact [-1.0, 1.0] bounds on active channels and out-of-range values on
+  // unmapped channels 2-3 must not increment the counter at unity gain.
+  for (int f = 0; f < 4; f++) {
+    wp[0][f] = -1.0f;
+    wp[1][f] = 1.0f;
+    wp[2][f] = 5.0f;
+    wp[3][f] = -5.0f;
+  }
+  float_buffer_written(buf, 4);
+  EXPECT_EQ(4, cras_stream_apm_process(apm, buf, 0, 1.0f));
+  EXPECT_EQ(0u, cras_stream_apm_get_state(stream).pre_apm_clipped_samples);
+
+  // +18 dB preprocessing_gain_scalar (7.943281f, matching hatch/jinlon):
+  // ch0: 3 samples at +0.2f and 2 at -0.2f clip (5); 5 at +0.1f stay inside.
+  // ch1: 4 samples at -0.5f clip (4); 6 at 0.0f stay inside.
+  // Unmapped ch2-3 at +/-1.0f must be ignored.
+  float_buffer_reset(buf);
+  wp = float_buffer_write_pointer(buf);
+  for (int f = 0; f < 10; f++) {
+    wp[0][f] = (f < 3) ? 0.2f : (f < 5 ? -0.2f : 0.1f);
+    wp[1][f] = (f < 4) ? -0.5f : 0.0f;
+    wp[2][f] = 1.0f;
+    wp[3][f] = -1.0f;
+  }
+  float_buffer_written(buf, 10);
+  EXPECT_EQ(10, cras_stream_apm_process(apm, buf, 0, 7.943281f));
+  EXPECT_EQ(9u, cras_stream_apm_get_state(stream).pre_apm_clipped_samples);
+
+  // Verify counter accumulates across calls.
+  float_buffer_reset(buf);
+  wp = float_buffer_write_pointer(buf);
+  for (int f = 0; f < 5; f++) {
+    wp[0][f] = (f < 2) ? 0.25f : 0.0f;
+    wp[1][f] = 0.0f;
+    wp[2][f] = 0.0f;
+    wp[3][f] = 0.0f;
+  }
+  float_buffer_written(buf, 5);
+  EXPECT_EQ(5, cras_stream_apm_process(apm, buf, 0, 7.943281f));
+  EXPECT_EQ(11u, cras_stream_apm_get_state(stream).pre_apm_clipped_samples);
+
+  float_buffer_destroy(&buf);
+  cras_stream_apm_stop(stream, idev);
+  cras_stream_apm_remove(stream, idev);
+  cras_stream_apm_destroy(stream);
+  cras_stream_apm_deinit();
+}
+
 extern "C" {
 void audio_thread_add_events_callback(int fd,
                                       thread_callback cb,
@@ -883,6 +967,14 @@ void webrtc_apm_enable_vad(webrtc_apm ptr, bool enable_vad) {}
 
 int webrtc_apm_get_voice_detected(webrtc_apm ptr) {
   return false;
+}
+
+struct WebRtcApmActiveEffects webrtc_apm_get_active_effects(webrtc_apm ptr) {
+  return {};
+}
+
+struct WebRtcApmStats webrtc_apm_get_stats(webrtc_apm ptr) {
+  return {};
 }
 
 int cras_apm_reverse_init(process_reverse_t process_cb,

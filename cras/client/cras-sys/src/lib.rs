@@ -638,6 +638,7 @@ impl Default for audio_stream_debug_info {
             webrtc_apm_reverse_blocks_processed: 0,
             sleep_interval_ts_sec: 0,
             sleep_interval_ts_nsec: 0,
+            pre_apm_clipped_samples: 0,
         }
     }
 }
@@ -698,6 +699,7 @@ pub struct AudioStreamDebugInfo {
     pub channel_layout: Vec<CRAS_CHANNEL>,
     pub webrtc_apm_forward_blocks_processed: u64,
     pub webrtc_apm_reverse_blocks_processed: u64,
+    pub pre_apm_clipped_samples: u64,
     #[serde(
         rename = "underrun_duration_sec",
         serialize_with = "serialize_duration_secs"
@@ -740,6 +742,7 @@ impl TryFrom<audio_stream_debug_info> for AudioStreamDebugInfo {
             channel_layout,
             webrtc_apm_forward_blocks_processed: info.webrtc_apm_forward_blocks_processed,
             webrtc_apm_reverse_blocks_processed: info.webrtc_apm_reverse_blocks_processed,
+            pre_apm_clipped_samples: info.pre_apm_clipped_samples,
             underrun_duration: Duration::new(
                 info.underrun_duration_sec.into(),
                 info.underrun_duration_nsec,
@@ -799,6 +802,11 @@ impl fmt::Display for AudioStreamDebugInfo {
             f,
             "  webrtc_apm_reverse_blocks_processed: {}",
             self.webrtc_apm_reverse_blocks_processed
+        )?;
+        writeln!(
+            f,
+            "  pre_apm_clipped_samples: {}",
+            self.pre_apm_clipped_samples
         )?;
         write!(f, "  Channel map:")?;
         for channel in &self.channel_layout {

@@ -234,6 +234,7 @@ struct cras_stream_apm_state {
   CRAS_STREAM_ACTIVE_AP_EFFECT active_ap_effects;
   uint64_t webrtc_apm_forward_blocks_processed;
   uint64_t webrtc_apm_reverse_blocks_processed;
+  uint64_t pre_apm_clipped_samples;
 };
 
 // Returns the state of the APM.
